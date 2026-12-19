@@ -2,7 +2,10 @@ package yqlib
 
 import (
 	"bufio"
+	"bytes"
+	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/mikefarah/yq/v4/test"
@@ -394,4 +397,89 @@ func TestCSVScenarios(t *testing.T) {
 		genericScenarios[i] = s
 	}
 	documentScenarios(t, "usage", "csv-tsv", genericScenarios, documentCSVScenario)
+}
+
+type failingCSVWriter struct {
+	err error
+}
+
+func (f failingCSVWriter) Write(_ []byte) (int, error) {
+	return 0, f.err
+}
+
+func TestCsvEncoderFlushesNonBufferedWriter(t *testing.T) {
+	cases := []struct {
+		name string
+		yaml string
+		want string
+	}{
+		{
+			name: "array of objects",
+			yaml: "- a: 1\n  b: 2\n",
+			want: "a,b\n1,2\n",
+		},
+		{
+			name: "array of scalars",
+			yaml: "- alpha\n- beta\n",
+			want: "alpha,beta\n",
+		},
+		{
+			name: "array of arrays",
+			yaml: "- [1, 2]\n- [3, 4]\n",
+			want: "1,2\n3,4\n",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dec := NewYamlDecoder(ConfiguredYamlPreferences)
+			if err := dec.Init(strings.NewReader(tc.yaml)); err != nil {
+				t.Fatalf("Init: %v", err)
+			}
+			node, err := dec.Decode()
+			if err != nil {
+				t.Fatalf("Decode: %v", err)
+			}
+			var buf bytes.Buffer
+			enc := NewCsvEncoder(ConfiguredCsvPreferences)
+			if err := enc.Encode(&buf, node); err != nil {
+				t.Fatalf("Encode: %v", err)
+			}
+			test.AssertResult(t, tc.want, buf.String())
+		})
+	}
+}
+
+func TestCsvEncoderPropagatesWriteError(t *testing.T) {
+	dec := NewYamlDecoder(ConfiguredYamlPreferences)
+	if err := dec.Init(strings.NewReader("- a: 1\n")); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	node, err := dec.Decode()
+	if err != nil {
+		t.Fatalf("Decode: %v", err)
+	}
+	wantErr := errors.New("disk full")
+	enc := NewCsvEncoder(ConfiguredCsvPreferences)
+	err = enc.Encode(failingCSVWriter{err: wantErr}, node)
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("expected %v, got %v", wantErr, err)
+	}
+}
+
+func TestCsvEncoderRejectsNonScalarObjectHeaderKey(t *testing.T) {
+	dec := NewYamlDecoder(ConfiguredYamlPreferences)
+	if err := dec.Init(strings.NewReader("- ? [a, b]\n  : 1\n")); err != nil {
+		t.Fatalf("Init: %v", err)
+	}
+	node, err := dec.Decode()
+	if err != nil {
+		t.Fatalf("Decode: %v", err)
+	}
+	var buf bytes.Buffer
+	enc := NewCsvEncoder(ConfiguredCsvPreferences)
+	err = enc.Encode(&buf, node)
+	if err == nil {
+		t.Fatalf("expected error for non-scalar header key, got nil (output=%q)", buf.String())
+	}
 }
