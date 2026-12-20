@@ -159,6 +159,9 @@ func (le *luaEncoder) encodeArray(writer io.Writer, node *CandidateNode) error {
 }
 
 func needsQuoting(s string) bool {
+	if s == "" {
+		return true
+	}
 	// known keywords as of Lua 5.4
 	switch s {
 	case "do", "and", "else", "break",

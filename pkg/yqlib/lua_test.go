@@ -529,3 +529,44 @@ b:
 		NewYamlEncoder(ConfiguredYamlPreferences),
 	), scenario.description)
 }
+
+func TestLuaEncoderEmptyKeyQuoted(t *testing.T) {
+	node := &CandidateNode{
+		Kind: MappingNode,
+		Tag:  "!!map",
+		Content: []*CandidateNode{
+			{Kind: ScalarNode, Tag: "!!str", Value: ""},
+			{Kind: ScalarNode, Tag: "!!str", Value: "bar"},
+		},
+	}
+
+	t.Run("unquoted", func(t *testing.T) {
+		prefs := ConfiguredLuaPreferences
+		prefs.UnquotedKeys = true
+		var output strings.Builder
+		if err := NewLuaEncoder(prefs).Encode(&output, node); err != nil {
+			t.Fatal(err)
+		}
+		want := "return {\n\t[\"\"] = \"bar\";\n};\n"
+		test.AssertResult(t, want, output.String())
+
+		state := lua.NewState()
+		defer state.Close()
+		if err := state.DoString(output.String()); err != nil {
+			t.Fatalf("generated Lua is invalid: %v\n%s", err, output.String())
+		}
+	})
+
+	t.Run("globals", func(t *testing.T) {
+		prefs := ConfiguredLuaPreferences
+		prefs.Globals = true
+		prefs.DocPrefix = ""
+		prefs.DocSuffix = ""
+		var output strings.Builder
+		if err := NewLuaEncoder(prefs).Encode(&output, node); err != nil {
+			t.Fatal(err)
+		}
+		want := "_ENV[\"\"] = \"bar\";\n"
+		test.AssertResult(t, want, output.String())
+	})
+}
