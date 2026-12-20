@@ -331,6 +331,20 @@ user.credentials[2].password=$2b$10$...`,
 		expected:     "",
 		scenarioType: "decode",
 	},
+	{
+		description:  "negative numeric key segment",
+		skipDoc:      true,
+		input:        "a.-1 = foo\n",
+		expected:     "a:\n  \"-1\": foo\n",
+		scenarioType: "decode",
+	},
+	{
+		description:  "negative bracket key segment",
+		skipDoc:      true,
+		input:        "a[-1] = foo\n",
+		expected:     "a[-1]: foo\n",
+		scenarioType: "decode-array-brackets",
+	},
 }
 
 func documentUnwrappedEncodePropertyScenario(w *bufio.Writer, s formatScenario) {
