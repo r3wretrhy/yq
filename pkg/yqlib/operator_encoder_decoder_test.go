@@ -285,6 +285,16 @@ var encoderDecoderOperatorScenarios = []expressionScenario{
 		skipDoc: true,
 	},
 	{
+		description:    "Encode an empty string to sh",
+		subdescription: "Empty string must be quoted as '' so shell does not drop the argument",
+		document:       "coolData: \"\"",
+		expression:     ".coolData | @sh",
+		expected: []string{
+			"D0, P[coolData], (!!str)::''\n",
+		},
+		skipDoc: true,
+	},
+	{
 		description:    "Decode a base64 encoded string",
 		subdescription: "Decoded data is assumed to be a string.",
 		document:       "coolData: V29ya3Mgd2l0aCBVVEYtMTYg8J+Yig==",
