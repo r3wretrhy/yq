@@ -47,7 +47,7 @@ func appendPropKeySegment(path []interface{}, segment string, useArrayBrackets b
 	}
 
 	num, err := strconv.ParseInt(segment, 10, 32)
-	if err == nil {
+	if err == nil && num >= 0 {
 		return append(path, num)
 	}
 	return append(path, segment)
@@ -70,7 +70,7 @@ func parsePropKeyArrayBracketSegment(segment string) ([]interface{}, bool) {
 			return nil, false
 		}
 		arrayIndex, err := strconv.ParseInt(remaining[1:closingBracket], 10, 32)
-		if err != nil {
+		if err != nil || arrayIndex < 0 {
 			return nil, false
 		}
 		path = append(path, arrayIndex)
