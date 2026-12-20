@@ -33,7 +33,7 @@ func (e *shEncoder) PrintLeadingContent(_ io.Writer, _ string) error {
 
 func (e *shEncoder) Encode(writer io.Writer, node *CandidateNode) error {
 	if node.guessTagFromCustomType() != "!!str" {
-		return fmt.Errorf("cannot encode %v as URI, can only operate on strings. Please first pipe through another encoding operator to convert the value to a string", node.Tag)
+		return fmt.Errorf("cannot encode %v as sh, can only operate on strings. Please first pipe through another encoding operator to convert the value to a string", node.Tag)
 	}
 
 	return writeString(writer, e.encode(node.Value))
@@ -41,6 +41,9 @@ func (e *shEncoder) Encode(writer io.Writer, node *CandidateNode) error {
 
 // put any (shell-unsafe) characters into a single-quoted block, close the block lazily
 func (e *shEncoder) encode(input string) string {
+	if input == "" {
+		return "''"
+	}
 	const quote = '\''
 	var inQuoteBlock = false
 	var encoded strings.Builder
